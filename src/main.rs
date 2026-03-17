@@ -26,24 +26,30 @@ impl Debug for Node {
 }
 
 impl Node {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Node {
             terminus: false,
             children: None,
         }
     }
 
-    fn insert(&mut self, value: &str) -> bool {
-        if value.is_empty() {
-            self.terminus = true;
-            return true;
-        }
-
+    pub fn insert(&mut self, value: &str) -> bool {
         if !value.is_ascii() {
             return false;
         }
 
         let value = value.to_ascii_lowercase();
+
+        self._insert(&value);
+        true
+    }
+
+    fn _insert(&mut self, value: &str) {
+        if value.is_empty() {
+            self.terminus = true;
+            return;
+        }
+
         if self.children.is_none() {
             self.children = Some(IntMap::default());
         }
@@ -53,9 +59,47 @@ impl Node {
             .unwrap()
             .entry(value.as_bytes()[0])
             .or_insert_with(Node::new)
-            .insert(&value[1..]);
+            ._insert(&value[1..])
+    }
 
-        true
+    pub fn contains(&self, value: &str) -> bool {
+        if !value.is_ascii() {
+            return false;
+        }
+
+        self._contains(&value.to_ascii_lowercase())
+    }
+
+    fn _contains(&self, value: &str) -> bool {
+        if value.is_empty() {
+            return self.terminus;
+        }
+
+        match &self.children {
+            None => false,
+            Some(t) => t
+                .get(&value.as_bytes()[0])
+                .map_or(false, |child| child._contains(&value[1..])),
+        }
+    }
+
+    pub fn words(&self) -> Vec<String> {
+        let mut result = Vec::new();
+        self._collect_words("", &mut result);
+        result
+    }
+
+    fn _collect_words(&self, prefix: &str, result: &mut Vec<String>) {
+        if self.terminus {
+            result.push(prefix.to_string());
+        }
+
+        if let Some(children) = &self.children {
+            for (&byte, child) in children {
+                let next_prefix = format!("{}{}", prefix, byte as char);
+                child._collect_words(&next_prefix, result);
+            }
+        }
     }
 }
 
@@ -67,7 +111,10 @@ fn main() {
     root.insert("World");
     root.insert("test-test");
     root.insert("ひらがな");
-    println!("{:#?}", root);
+
+    println!("Contains 'Hello': {}", root.contains("Hello"));
+    println!("Contains 'ISDK': {}", root.contains("ISDK"));
+    println!("Current words: {:?}", root.words());
 }
 
 #[cfg(test)]
@@ -103,10 +150,35 @@ mod tests {
     #[test]
     fn non_ascii_dose_not_block() {
         let mut root = Node::new();
-        for s in ["Hello", "aowdy", "ひらがな"] {
+        for s in ["Hello", "morning", "ひらがな"] {
             root.insert(s);
         }
 
         assert!(child_count(&root) == 2);
+    }
+
+    #[test]
+    fn contains_works() {
+        let mut root = Node::new();
+        for s in ["Hello", "howdy", "ひらがな"] {
+            root.insert(s);
+        }
+
+        assert!(root.contains("Hello"));
+        assert!(root.contains("howdy"));
+        assert!(!root.contains("ひらがな"));
+    }
+
+    #[test]
+    fn words_works() {
+        let mut root = Node::new();
+        for s in ["Hello", "howdy", "ひらがな"] {
+            root.insert(s);
+        }
+
+        let words = root.words();
+        assert!(words.contains(&"hello".to_string()));
+        assert!(words.contains(&"howdy".to_string()));
+        assert!(!words.contains(&"ひらがな".to_string()));
     }
 }
