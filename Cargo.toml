@@ -5,3 +5,11 @@ edition = "2024"
 
 [dependencies]
 nohash-hasher = "0.2.0"
+
+[lib]
+name = "spellcheck_lib"
+path = "src/lib.rs"
+
+[[main]]
+name = "main"
+path = "src/main.rs"
